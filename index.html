@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cube of Space — Clean Foundation</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: black;
+      font-family: Arial, sans-serif;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<script type="module">
+/* =======================
+   IMPORTS
+======================= */
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.module.js";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.159.0/examples/jsm/controls/OrbitControls.js";
+
+/* =======================
+   SCENE SETUP
+======================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.PerspectiveCamera(
+  60,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+camera.position.set(4, 4, 6);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+/* =======================
+   LIGHTING
+======================= */
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.6);
+dirLight.position.set(5, 10, 7);
+scene.add(dirLight);
+
+/* =======================
+   CENTER POINT (TAV)
+======================= */
+const tavGeometry = new THREE.SphereGeometry(0.05, 16, 16);
+const tavMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const tav = new THREE.Mesh(tavGeometry, tavMaterial);
+scene.add(tav);
+
+/* =======================
+   INNER CUBE (AXIAL SPACE)
+======================= */
+const INNER_SIZE = 1.2;
+
+const innerCubeGeo = new THREE.BoxGeometry(
+  INNER_SIZE,
+  INNER_SIZE,
+  INNER_SIZE
+);
+const innerEdges = new THREE.EdgesGeometry(innerCubeGeo);
+const innerLines = new THREE.LineSegments(
+  innerEdges,
+  new THREE.LineBasicMaterial({ color: 0x888888 })
+);
+scene.add(innerLines);
+
+/* =======================
+   OUTER CUBE (DIRECTIONAL SPACE)
+======================= */
+const OUTER_SIZE = 2;
+
+/* Face definitions */
+const faces = [
+  { dir: "East",   pos: [ 1, 0, 0], color: 0x00ff00 },
+  { dir: "West",   pos: [-1, 0, 0], color: 0x4b0082 },
+  { dir: "Above",  pos: [ 0, 1, 0], color: 0xffffaa },
+  { dir: "Below",  pos: [ 0,-1, 0], color: 0x006400 },
+  { dir: "North",  pos: [ 0, 0, 1], color: 0xff0000 },
+  { dir: "South",  pos: [ 0, 0,-1], color: 0xff7f00 }
+];
+
+faces.forEach(face => {
+  const geo = new THREE.PlaneGeometry(OUTER_SIZE, OUTER_SIZE);
+  const mat = new THREE.MeshBasicMaterial({
+    color: face.color,
+    transparent: true,
+    opacity: 0.28,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+
+  mesh.position.set(
+    face.pos[0],
+    face.pos[1],
+    face.pos[2]
+  ).multiplyScalar(OUTER_SIZE / 2);
+
+  if (face.pos[0] !== 0) mesh.rotation.y = Math.PI / 2;
+  if (face.pos[1] !== 0) mesh.rotation.x = Math.PI / 2;
+
+  scene.add(mesh);
+});
+
+/* Outer cube edges */
+const outerEdges = new THREE.EdgesGeometry(
+  new THREE.BoxGeometry(OUTER_SIZE, OUTER_SIZE, OUTER_SIZE)
+);
+const outerLines = new THREE.LineSegments(
+  outerEdges,
+  new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 })
+);
+scene.add(outerLines);
+
+/* =======================
+   AXES
+======================= */
+const axisMaterial = new THREE.LineBasicMaterial({ color: 0xffffff });
+
+function axisLine(start, end) {
+  const geo = new THREE.BufferGeometry().setFromPoints([start, end]);
+  return new THREE.Line(geo, axisMaterial);
+}
+
+scene.add(axisLine(
+  new THREE.Vector3(-0.8, 0, 0),
+  new THREE.Vector3( 0.8, 0, 0)
+));
+scene.add(axisLine(
+  new THREE.Vector3(0, -0.8, 0),
+  new THREE.Vector3(0,  0.8, 0)
+));
+scene.add(axisLine(
+  new THREE.Vector3(0, 0, -0.8),
+  new THREE.Vector3(0, 0,  0.8)
+));
+
+/* =======================
+   TEXT LABELS
+======================= */
+function makeLabel(text, position) {
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  canvas.width = 256;
+  canvas.height = 128;
+
+  ctx.fillStyle = "white";
+  ctx.font = "28px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 128, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  const material = new THREE.SpriteMaterial({ map: texture, transparent: true });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(0.9, 0.45, 1);
+  sprite.position.copy(position);
+  scene.add(sprite);
+}
+
+/* Direction labels */
+makeLabel("Above", new THREE.Vector3(0, 1.15, 0));
+makeLabel("Below", new THREE.Vector3(0,-1.15, 0));
+makeLabel("East",  new THREE.Vector3(1.15,0,0));
+makeLabel("West",  new THREE.Vector3(-1.15,0,0));
+makeLabel("North", new THREE.Vector3(0,0,1.15));
+makeLabel("South", new THREE.Vector3(0,0,-1.15));
+makeLabel("Tav",   new THREE.Vector3(0,0,0));
+
+/* =======================
+   RESIZE
+======================= */
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* =======================
+   ANIMATE
+======================= */
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+
+</script>
+</body>
+</html>
